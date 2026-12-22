@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AppsMenu } from "@/components/apps-menu";
-import { CalendarDays, CheckCircle2, Clock, Inbox, ListChecks, Plus, RefreshCw, Search, Star, Trash2 } from "@/components/icons";
+import { useSidebar } from "@/components/sidebar-state";
+import { TasksFrame, TasksLayout } from "./layout";
+import { CalendarDays, CheckCircle2, Clock, Inbox, List, ListChecks, Plus, RefreshCw, Star, Trash2 } from "@/components/icons";
 import { Button, Checkbox, Dialog, DialogContent, DialogTitle, Input, Label, Textarea, confirmDestructive } from "@/design-system";
 import type { Task } from "./routes";
 
@@ -29,6 +30,7 @@ async function request<T = { tasks: Task[] }>(method = "GET", data?: unknown) {
 }
 
 function Tasks() {
+	const { minimal, mobileOpen, toggle } = useSidebar();
 	const [tasks, setTasks] = useState<Task[]>([]);
 	const [filter, setFilter] = useState<Filter>("Open");
 	const [list, setList] = useState("");
@@ -101,46 +103,57 @@ function Tasks() {
 		setDraft({ title: "", notes: "", list: activeList || "My tasks", due: filter === "Today" ? today : "", starred: filter === "Starred", done: false });
 	}
 
+	function navigate(change: () => void) {
+		change();
+		if (mobileOpen) toggle();
+	}
+
+	const navigation = (
+		<>
+			<Button aria-label="New task" title={minimal ? "New task" : undefined} variant="ghost" disabled={busy}
+				className={`mb-4 hidden h-14 rounded-2xl bg-surface shadow-sm hover:shadow-lg md:flex ${minimal ? "w-full px-0" : "gap-3 px-5"}`}
+				onClick={add}>
+				<Plus size={22} />{!minimal && "New task"}
+			</Button>
+			<nav aria-label="Task views" className="flex flex-col gap-1">
+				{filters.map(([name, Icon]) => (
+					<Button key={name} variant="ghost" aria-pressed={filter === name} title={minimal ? name : undefined}
+						className={`rounded-full text-fg-body aria-pressed:bg-accent-selected aria-pressed:font-semibold aria-pressed:text-accent-selected-fg ${minimal ? "px-0" : "justify-start gap-3 px-4"}`}
+						onClick={() => navigate(() => setFilter(name))}>
+						<Icon size={18} />
+						<span className={minimal ? "sr-only" : undefined}>{name}</span>
+						{!minimal && <span className="ml-auto text-xs tabular-nums">{scoped.filter(task => matches(task, name)).length}</span>}
+					</Button>
+				))}
+			</nav>
+			{lists.length > 0 && (minimal ? (
+				<Button variant="ghost" className="mt-3 w-full rounded-full px-0" aria-label="Show task lists" title="Show task lists" onClick={toggle}>
+					<List size={18} />
+				</Button>
+			) : (
+				<nav aria-label="Task lists" className="mt-4 flex flex-col gap-1 border-t border-line pt-4">
+					<h2 className="mb-1 px-4 text-xs font-semibold uppercase tracking-wide text-fg-muted">Lists</h2>
+					{["", ...lists].map(name => (
+						<Button key={name} variant="ghost" aria-pressed={activeList === name}
+							className="justify-start gap-3 rounded-full px-4 text-fg-body aria-pressed:bg-accent-tint aria-pressed:text-accent"
+							onClick={() => navigate(() => setList(name))}>
+							<List size={18} className="shrink-0" /><span className="truncate">{name || "All lists"}</span>
+						</Button>
+					))}
+				</nav>
+			))}
+		</>
+	);
+
 	return (
-		<div className="min-h-full bg-canvas text-fg">
-			<header className="flex items-center gap-3 border-b border-line bg-surface px-4 py-3 sm:px-8">
-				<ListChecks className="text-accent" size={26} />
-				<h1 className="text-xl font-semibold">Tasks</h1>
-				<div className="ml-auto flex items-center gap-2">
+		<TasksFrame search={search} onSearch={setSearch} navigation={navigation}>
+			<section className="flex min-h-0 flex-1 flex-col rounded-t-3xl bg-surface" aria-label="Tasks" aria-busy={busy}>
+				<div className="flex shrink-0 items-center gap-2 border-b border-line px-4 py-3 sm:px-5">
+					<h1 className="min-w-0 flex-1 truncate text-lg sm:text-xl">Tasks · {filter}{activeList && " · " + activeList}</h1>
 					<Button aria-label="Refresh tasks" variant="round" size="round" disabled={busy} onClick={refresh}><RefreshCw size={18} /></Button>
-					<AppsMenu user={null} />
+					<Button onClick={add} disabled={busy} className="px-3 md:hidden"><Plus size={18} />New task</Button>
 				</div>
-			</header>
-			<div className="mx-auto flex max-w-6xl flex-col gap-5 px-4 py-6 md:flex-row md:gap-10 md:p-10">
-				<aside className="space-y-4 md:w-52 md:shrink-0">
-					<nav aria-label="Task views" className="flex flex-wrap gap-1 md:flex-col">
-						{filters.map(([name, Icon]) => (
-							<Button key={name} variant="ghost" aria-pressed={filter === name}
-								className="justify-start gap-2 px-2 text-xs md:gap-3 md:px-3 md:text-sm aria-pressed:bg-accent-tint aria-pressed:text-accent"
-								onClick={() => setFilter(name)}>
-								<Icon size={18} />{name}
-								<span className="ml-auto text-xs tabular-nums">{scoped.filter(task => matches(task, name)).length}</span>
-							</Button>
-						))}
-					</nav>
-					{lists.length > 0 && <nav aria-label="Task lists" className="flex gap-1 overflow-x-auto border-t border-line pt-3 md:flex-col">
-						{["", ...lists].map(name => (
-							<Button key={name} variant="ghost" aria-pressed={activeList === name}
-								className="max-w-full shrink-0 justify-start px-3 aria-pressed:bg-surface-muted aria-pressed:text-accent"
-								onClick={() => setList(name)}><span className="truncate">{name || "All lists"}</span></Button>
-						))}
-					</nav>}
-				</aside>
-				<section className="min-w-0 flex-1" aria-label="Tasks" aria-busy={busy}>
-					<div className="mb-5 flex items-center justify-between gap-2">
-						<h2 className="truncate text-2xl font-semibold">{filter}{activeList && " · " + activeList}</h2>
-						<Button onClick={add} disabled={busy} className="px-4"><Plus size={18} />New task</Button>
-					</div>
-					<div className="relative mb-4">
-						<Search size={18} className="absolute left-3 top-3 text-fg-muted" />
-						<Input type="search" aria-label="Search tasks" placeholder="Search tasks, lists and notes" className="h-10 pl-10"
-							value={search} onChange={event => setSearch(event.target.value)} />
-					</div>
+				<div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
 					{error && !draft && <p className="mb-3 text-sm text-danger" role="alert">{error}</p>}
 					<ul className="divide-y divide-line rounded-2xl border border-line bg-surface">
 						{visible.map(task => (
@@ -170,8 +183,8 @@ function Tasks() {
 						</li>}
 					</ul>
 					<a className="mt-6 inline-block text-xs text-fg-muted hover:underline" href="https://github.com/ziahm6638/mailflare" target="_blank" rel="noreferrer">Source code · AGPLv3</a>
-				</section>
-			</div>
+				</div>
+			</section>
 			<Dialog open={!!draft} onOpenChange={open => { if (!busy && !open) { setDraft(null); setError(""); } }}>
 				{draft && <DialogContent aria-describedby={undefined} className="max-h-dvh max-w-lg overflow-y-auto">
 					<DialogTitle>{"id" in draft ? "Edit task" : "New task"}</DialogTitle>
@@ -201,8 +214,8 @@ function Tasks() {
 					</form>
 				</DialogContent>}
 			</Dialog>
-		</div>
+		</TasksFrame>
 	);
 }
 
-export default { tasks: Tasks };
+export default { layout: TasksLayout, tasks: Tasks };
