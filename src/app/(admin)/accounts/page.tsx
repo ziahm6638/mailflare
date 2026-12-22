@@ -11,7 +11,6 @@ import { Switch, PageHeader } from "@/design-system";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { authFetch } from "@/lib/auth/client";
-import { LicenseRequiredOverlay } from "@/components/license-required-overlay";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { defaultTranslator } from "@/lib/i18n/utils";
 import { accountFieldError } from "./account-field-errors";
@@ -56,8 +55,6 @@ export default function AccountsPage() {
 	const [saving, setSaving] = useState(false);
 	const [createOpen, setCreateOpen] = useState(false);
 	const [message, setMessage] = useState<string | null>(null);
-	const [seats, setSeats] = useState<AccountResponse["seats"] | null>(null);
-	const [teamRequired, setTeamRequired] = useState(false);
 	const [selected, setSelected] = useState<Set<string>>(new Set());
 	const [deleteOpen, setDeleteOpen] = useState(false);
 	const [bulkMode, setBulkMode] = useState(false);
@@ -67,13 +64,11 @@ export default function AccountsPage() {
 	async function loadAccounts() {
 		const data = await fetchAccounts();
 		setAccounts(data.accounts ?? []);
-		setSeats(data.seats ?? null);
 	}
 
 	useEffect(() => {
 		fetchAccounts().then(async (list) => {
 			setAccounts(list.accounts ?? []);
-			setSeats(list.seats ?? null);
 			setSsoSetup(!!list.ssoSetup);
 			const response = await authFetch("/api/domains");
 			const data = (await response.json()) as { domains?: Domain[]; error?: string };
@@ -82,7 +77,6 @@ export default function AccountsPage() {
 			setDomainId(data.domains?.[0]?.id ?? "");
 		}).catch((error) => {
 			const text = error instanceof Error ? error.message : t("accounts.loadFailed");
-			setTeamRequired(/(pro|team) license/i.test(text) && !/seats/i.test(text));
 			setMessage(text);
 		}).finally(() => setLoading(false));
 	}, []);
@@ -241,12 +235,11 @@ export default function AccountsPage() {
 	const rowValid = (row: { name?: string; username: string; password: string; resetEmail: string }) => !!row.username.trim() && !accountFieldError("username", row.username) && !accountFieldError("name", row.name ?? "") && (!needsPassword || row.password.length >= 8) && (needsPersonalEmail ? looksLikeEmail(row.resetEmail) : !row.resetEmail.trim() || looksLikeEmail(row.resetEmail));
 	const filledRows = rows.filter((row) => row.name.trim() || row.username.trim() || row.password || row.resetEmail.trim());
 	const formValid = !!domainId && (bulkMode ? filledRows.length > 0 && filledRows.every(rowValid) : rowValid({ username, password, resetEmail }));
-	const seatsFull = !!seats && seats.limit !== null && seats.used >= seats.limit;
 
 	return <div className="space-y-6">
-		<PageHeader title={t("accounts.title")} description={<>{t("accounts.description")}{seats && seats.limit !== null && <span className={seatsFull ? "text-amber-700" : undefined}> {t("accounts.seatsUsed", { used: seats.used, limit: seats.limit })}{seatsFull ? ` ${t("accounts.seatsFull")}` : ""}</span>}</>} primaryAction={<>{!teamRequired && canManage && <div className="flex items-center gap-2"><Button disabled={seatsFull} onClick={() => setCreateOpen(true)}><Plus className="h-4 w-4" />{t("accounts.new")}</Button><AccountsActionsMenu selectedCount={selected.size} sso={!!sso} onDisableSelected={() => void disableSelected()} onDeleteSelected={() => setDeleteOpen(true)} onSsoEmail={() => void setupSelected("email")} onSsoLinks={() => void setupSelected("link")} /></div>}</>} />
+		<PageHeader title={t("accounts.title")} description={t("accounts.description")} primaryAction={<>{canManage && <div className="flex items-center gap-2"><Button onClick={() => setCreateOpen(true)}><Plus className="h-4 w-4" />{t("accounts.new")}</Button><AccountsActionsMenu selectedCount={selected.size} sso={!!sso} onDisableSelected={() => void disableSelected()} onDeleteSelected={() => setDeleteOpen(true)} onSsoEmail={() => void setupSelected("email")} onSsoLinks={() => void setupSelected("link")} /></div>}</>} />
 		{message && !createOpen && <p role="alert" className="text-sm text-red-600">{message}</p>}
-		<div className="relative">{teamRequired && <LicenseRequiredOverlay required="Pro or Team"><div className="min-h-48 rounded-3xl bg-white" /></LicenseRequiredOverlay>}
+		<div className="relative">
 			<AccountsTable sso={sso} accounts={accounts} currentUserId={currentUser?.id} isPrimaryAdmin={!!currentUser?.isPrimaryAdmin} loading={loading} selected={selected} onSelectedChange={setSelected} onRestore={restoreAccount} restoringId={restoringId} />
 		</div>
 		<SsoLinksDialog links={ssoLinks} label={sso?.label ?? "SSO"} onClose={() => setSsoLinks([])} />

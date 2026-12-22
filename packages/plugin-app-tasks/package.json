@@ -1,0 +1,29 @@
+{
+	"name": "@mailflare/plugin-app-tasks",
+	"version": "1.0.0",
+	"private": true,
+	"dependencies": { "@mailflare/plugin-sdk": "*" },
+	"license": "AGPL-3.0-only",
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts",
+		"./pages": "./src/pages.tsx",
+		"./routes": "./src/routes.ts"
+	},
+	"mailflare": {
+		"id": "app-tasks",
+		"kind": "app",
+		"name": "Tasks",
+		"description": "Organise private lists, track deadlines and complete tasks.",
+		"mailflare": ">=0.6.5",
+		"capabilities": [],
+		"requires": {},
+		"app": {
+			"href": "/tasks",
+			"menu": true,
+			"order": 25,
+			"icon": "icon.svg",
+			"routes": ["tasks"]
+		}
+	}
+}

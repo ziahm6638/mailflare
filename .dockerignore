@@ -16,4 +16,6 @@ coverage
 docs/screenshots
 docs/demo.mp4
 src/pages
-packages
+packages/*
+!packages/plugin-app-tasks
+!packages/plugin-app-tasks/**

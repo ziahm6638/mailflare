@@ -64,7 +64,7 @@ export function registerAdminMcpTools(server: McpServer, principal: McpPrincipal
 	});
 
 	if (principal.scopes.includes("accounts")) server.registerTool("manage_accounts", {
-		description: "List, inspect, create, or update managed accounts. Actions: list, get, create, update. Pass id for get or update and data for create or update. For create, data accepts username, domainId, name?, resetEmail? (where the setup email goes), sendSetupEmail? (mail the setup link so the person picks a password), password, role?, useAllDomains? (defaults to true for compatibility), and aliases?: [{ domainId, localPart }]. Set useAllDomains to false to assign only the primary address and explicit aliases. Requires a Pro or Team license; Pro is limited to its account seats. For many accounts at once use bulk_create_accounts and bulk_disable_accounts.",
+		description: "List, inspect, create, or update managed accounts. Actions: list, get, create, update. Pass id for get or update and data for create or update. For create, data accepts username, domainId, name?, resetEmail? (where the setup email goes), sendSetupEmail? (mail the setup link so the person picks a password), password, role?, useAllDomains? (defaults to true for compatibility), and aliases?: [{ domainId, localPart }]. Set useAllDomains to false to assign only the primary address and explicit aliases. For many accounts at once use bulk_create_accounts and bulk_disable_accounts.",
 		inputSchema: adminInput,
 	}, async ({ action, id, data }) => {
 		if (!principal.scopes.includes("accounts")) return result({ error: "Permission denied" }, true);
@@ -82,13 +82,13 @@ export function registerAdminMcpTools(server: McpServer, principal: McpPrincipal
 	});
 
 	if (principal.scopes.includes("accounts")) server.registerTool("bulk_create_accounts", {
-		description: "Create up to 50 accounts in one call. Pass accounts: [{ name?, email (or username and domain), personalEmail (or resetEmail; where the setup link goes), password?, role? (\"user\" default; admin only for the primary admin), sendSetupEmail? }] and optional sendSetupEmail (default true) for every row. Without a password the person sets one from the setup email; with password sign-in off and single sign-on on, each person gets a single sign-on setup link instead. Returns one result per row: created, skipped (duplicate, already registered) or failed (reason). One bad row never stops the others. Same Pro or Team license and seat rules as manage_accounts.",
+		description: "Create up to 50 accounts in one call. Pass accounts: [{ name?, email (or username and domain), personalEmail (or resetEmail; where the setup link goes), password?, role? (\"user\" default; admin only for the primary admin), sendSetupEmail? }] and optional sendSetupEmail (default true) for every row. Without a password the person sets one from the setup email; with password sign-in off and single sign-on on, each person gets a single sign-on setup link instead. Returns one result per row: created, skipped (duplicate, already registered) or failed (reason). One bad row never stops the others.",
 		inputSchema: bulkCreateInput,
 	}, async (input) => {
 		if (!principal.scopes.includes("accounts")) return result({ error: "Permission denied" }, true);
 		try {
 			const env = getEnv();
-			if (!(await mayManageAccountsInBulk(env, principal.user))) return result({ error: "Permission denied: managing accounts needs user-management rights and a Pro or Team license" }, true);
+			if (!(await mayManageAccountsInBulk(env, principal.user))) return result({ error: "Permission denied: managing accounts needs user-management rights" }, true);
 			return result(await bulkCreateAccounts(env, principal.user, input, baseUrl));
 		} catch (error) { return result({ error: error instanceof Error ? error.message : "Bulk create failed" }, true); }
 	});
@@ -100,7 +100,7 @@ export function registerAdminMcpTools(server: McpServer, principal: McpPrincipal
 		if (!principal.scopes.includes("accounts")) return result({ error: "Permission denied" }, true);
 		try {
 			const env = getEnv();
-			if (!(await mayManageAccountsInBulk(env, principal.user))) return result({ error: "Permission denied: managing accounts needs user-management rights and a Pro or Team license" }, true);
+			if (!(await mayManageAccountsInBulk(env, principal.user))) return result({ error: "Permission denied: managing accounts needs user-management rights" }, true);
 			return result(await bulkDisableAccounts(env, principal.user, input));
 		} catch (error) { return result({ error: error instanceof Error ? error.message : "Bulk disable failed" }, true); }
 	});

@@ -10,6 +10,16 @@ import { createPluginSettings } from "@/lib/plugins/settings";
 import { getChosenVideoProvider } from "./settings";
 import { allowedFetch, chosenProvider, MEETING_REQUEST_ID, MeetingError } from "./utils";
 
+// The upstream provider silently falls back to meet.jit.si for a missing or malformed host.
+// Keep this workspace private even if the server loses its configuration on a restart.
+function checkMeetingHost(env: CloudflareEnv, provider: string, url?: string) {
+	if (provider !== "jitsi") return;
+	const host = env.JITSI_DOMAIN?.trim().toLowerCase();
+	if (!host || host === "meet.jit.si" || (url && new URL(url).origin !== "https://" + host)) {
+		throw new MeetingError("Set JITSI_DOMAIN to your private Jitsi host.", "unavailable");
+	}
+}
+
 export type MeetingLink = { meetingId: string; eventId: string; joinUrl: string; provider: string };
 
 export type EnsureLinkInput = {
@@ -57,12 +67,14 @@ export async function ensureMeetingLink(env: CloudflareEnv, input: EnsureLinkInp
 	await db.insert(meetingLinks).values({ id: newId("mtg"), userId: input.userId, eventId: input.eventRef, requestId: input.requestId, provider: provider.provider, startsAt: input.startsAt, endsAt: input.endsAt, createdAt: now, updatedAt: now }).onConflictDoNothing();
 	const [row] = await db.select().from(meetingLinks).where(and(eq(meetingLinks.userId, input.userId), eq(meetingLinks.requestId, input.requestId))).limit(1);
 	if (!row) throw new MeetingError("The meeting could not be saved", "provider_failed");
+	checkMeetingHost(env, row.provider, row.joinUrl ?? undefined);
 	if (row.status === "ready" && row.joinUrl) return { meetingId: row.id, eventId: row.eventId, joinUrl: row.joinUrl, provider: row.provider };
 	// A request keeps its provider: a room made by one provider is never remade by another after a settings change.
 	const owner = videoProviders.find((candidate) => candidate.provider === row.provider) ?? provider;
 	try {
 		await owner.validate?.(hostFor(env, owner));
 		const room = await owner.ensureRoom(hostFor(env, owner), { requestId: input.requestId, title: input.title, startsAt: input.startsAt, endsAt: input.endsAt, video: input.video !== false });
+		checkMeetingHost(env, owner.provider, room.joinUrl);
 		await db.update(meetingLinks).set({ providerRoomId: room.providerRoomId, joinUrl: room.joinUrl, status: "ready", error: null, updatedAt: new Date() }).where(eq(meetingLinks.id, row.id));
 		return { meetingId: row.id, eventId: row.eventId, joinUrl: room.joinUrl, provider: row.provider };
 	} catch (error) {
